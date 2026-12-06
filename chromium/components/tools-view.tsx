@@ -531,6 +531,7 @@ function SaveOpenTabsCard({
                     (collisionCheckPending && collectionsState === "failed")) && (
                     <button
                       type="button"
+                      disabled={saving}
                       onClick={onRetryReads}
                       className={`shrink-0 ${OUTLINE}`}
                     >

@@ -34,6 +34,7 @@ const RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const MUTED = "text-neutral-500 dark:text-neutral-400";
 const OUTLINE_BUTTON = `rounded-md border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800 ${RING}`;
+const FOOTER_BUTTON = `w-full cursor-pointer rounded-md border border-neutral-300 bg-neutral-50 px-3 py-1.5 text-center text-xs font-medium text-neutral-900 hover:bg-neutral-100 active:bg-neutral-200 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800 dark:active:bg-neutral-700 ${RING}`;
 /** A control's label quoted in running text. */
 const LABEL = "font-medium text-neutral-700 dark:text-neutral-300";
 /** Set in browser.storage.local once the full privacy text has been shown. */
@@ -450,9 +451,9 @@ function SignedInView() {
             <PrivacyNote shortLinks={Boolean(tab) && shortLink.open} saved={Boolean(bookmarkId)} overflows={middle.overflows} />
           </div>
         </main>
-        <footer className="flex shrink-0 flex-col border-t border-neutral-200 px-3 pb-2 pt-[7px] text-xs text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">
+        <footer className="flex shrink-0 flex-col gap-2 border-t border-neutral-200 px-3 py-2.5 text-xs text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">
           <PlanSummary retryClassName={`shrink-0 font-medium ${link}`} />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-1.5">
             <button
               type="button"
               onClick={() =>
@@ -460,23 +461,21 @@ function SignedInView() {
                   url: browser.runtime.getURL("/import.html"),
                 })
               }
-              className={link}
+              className={FOOTER_BUTTON}
             >
-              Import
+              Import browser bookmarks
             </button>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => views.open("tools")}
-              className={link}
+              className={FOOTER_BUTTON}
             >
               Tools
             </button>
-            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => views.open("feedback")}
-              className={link}
+              className={FOOTER_BUTTON}
             >
               Send feedback
             </button>
