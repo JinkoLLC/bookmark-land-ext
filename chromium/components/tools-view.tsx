@@ -291,7 +291,7 @@ function SaveOpenTabsCard({
   }, []);
 
   const collisionCheckPending =
-    destination.kind === "new" &&
+    (destination.kind === "new" || destination.kind === "imported") &&
     trimmedNewName.length > 0 &&
     collectionsState !== "ready";
 
