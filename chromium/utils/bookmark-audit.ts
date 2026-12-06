@@ -88,21 +88,21 @@ export function analyzeBrowserBookmarks(roots: readonly NativeNode[]): BookmarkA
     if (!isSaveableUrl(url)) {
       const reason = /^https?:\/\//i.test(url) ? "too-long" : "scheme";
       unsaveableItems.push({ ...ref, reason });
-      return;
+      if (reason === "scheme") return;
     }
 
-    const normalized = normalizeUrl(url);
+    const { cleanUrl, removedParams } = stripTrackingParams(url);
+    if (removedParams.length > 0) {
+      trackingUrls.push({ ...ref, removedParams });
+    }
+
+    const normalized = normalizeUrl(cleanUrl);
     const existing = byNormalized.get(normalized);
     if (existing) existing.push(ref);
     else byNormalized.set(normalized, [ref]);
 
     const site = extractDomain(url);
     siteCounts.set(site, (siteCounts.get(site) ?? 0) + 1);
-
-    const { removedParams } = stripTrackingParams(url);
-    if (removedParams.length > 0) {
-      trackingUrls.push({ ...ref, removedParams });
-    }
   };
 
   /** Walks a user-created folder; returns total bookmarks in its subtree. */

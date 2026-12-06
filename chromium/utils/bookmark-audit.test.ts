@@ -26,7 +26,7 @@ describe("analyzeBrowserBookmarks", () => {
             id: "f1",
             title: "L1",
             children: [
-              { id: "b1", title: "Example A", url: "https://www.example.com/page/?utm_source=x" },
+              { id: "b1", title: "Example A", url: "https://www.example.com/page/?UTM_SOURCE=x" },
               {
                 id: "f2",
                 title: "L2",
@@ -96,8 +96,11 @@ describe("analyzeBrowserBookmarks", () => {
     expect(report.unsaveableItems).toHaveLength(2);
     expect(report.unsaveableItems.map((i) => i.reason)).toEqual(["scheme", "too-long"]);
 
-    // Top sites uses extractDomain
-    expect(report.topSites).toEqual([{ site: "example.com", count: 2 }]);
-    expect(report.uniqueSiteCount).toBe(1);
+    // Top sites uses extractDomain (includes overlong http(s) URLs, excludes non-web schemes)
+    expect(report.topSites).toEqual([
+      { site: "example.com", count: 2 },
+      { site: "example.org", count: 1 },
+    ]);
+    expect(report.uniqueSiteCount).toBe(2);
   });
 });

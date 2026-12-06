@@ -256,6 +256,25 @@ function SaveOpenTabsCard({
   );
   const pageCounts = useMemo(() => livePageCounts(feedsData), [feedsData]);
 
+  // `{ type: "create", name }` reuses an existing top-level Collection with
+  // the same name, so resolve any top-level collision before checking readiness
+  // and live-Page exposure.
+  const trimmedNewName =
+    destination.kind === "new"
+      ? destination.name.trim()
+      : destination.kind === "imported"
+        ? defaultName.trim()
+        : "";
+  const matchingTopLevel = useMemo(() => {
+    if (!trimmedNewName) return undefined;
+    const target = trimmedNewName.toLowerCase();
+    return options.find((opt) => opt.depth === 0 && opt.name.trim().toLowerCase() === target);
+  }, [options, trimmedNewName]);
+
+  const effectiveDestination: ImportDestination = matchingTopLevel
+    ? { kind: "existing", id: matchingTopLevel.id }
+    : destination;
+
   useEffect(() => {
     let active = true;
     void browser.tabs
@@ -271,19 +290,35 @@ function SaveOpenTabsCard({
     };
   }, []);
 
-  const readiness = importReadiness({
-    destination,
-    collections: collectionsState === "ready" ? options : collectionsState,
-    livePages: feedsState,
-    plan: "ready",
-    selection:
-      prepared && prepared !== "error" && prepared.saveableCount > 0
-        ? "some"
-        : "nothing-importable",
-  });
+  const collisionCheckPending =
+    destination.kind === "new" &&
+    trimmedNewName.length > 0 &&
+    collectionsState !== "ready";
+
+  const readiness = collisionCheckPending
+    ? {
+        ready: false as const,
+        reason:
+          collectionsState === "failed"
+            ? "Couldn't load your collections to check for a matching name."
+            : "Checking your collections…",
+        waiting: collectionsState === "loading",
+      }
+    : importReadiness({
+        destination: effectiveDestination,
+        collections: collectionsState === "ready" ? options : collectionsState,
+        livePages: feedsState,
+        plan: "ready",
+        selection:
+          prepared && prepared !== "error" && prepared.saveableCount > 0
+            ? "some"
+            : "nothing-importable",
+      });
 
   const existingLivePages =
-    destination.kind === "existing" && destination.id ? (pageCounts.get(destination.id) ?? 0) : 0;
+    effectiveDestination.kind === "existing" && effectiveDestination.id
+      ? (pageCounts.get(effectiveDestination.id) ?? 0)
+      : 0;
 
   const selectedValue =
     destination.kind === "imported"
@@ -305,7 +340,7 @@ function SaveOpenTabsCard({
 
   const handleSave = async () => {
     if (!prepared || prepared === "error" || !readiness.ready || saving) return;
-    const destArg = destinationArgFor(destination, defaultName);
+    const destArg = destinationArgFor(effectiveDestination, defaultName);
     if (!destArg) return;
     setSaving(true);
     setSaveError(null);
@@ -335,12 +370,18 @@ function SaveOpenTabsCard({
     if (result.restored > 0) parts.push(`${formatCount(result.restored)} restored`);
     if (result.duplicates > 0) parts.push(`${formatCount(result.duplicates)} already in library`);
     if (result.skipped > 0) parts.push(`${formatCount(result.skipped)} skipped`);
+    const heading =
+      result.imported === 0 && result.restored === 0
+        ? result.skipped > 0
+          ? "No open tabs saved"
+          : "Open tabs already saved"
+        : "Open tabs saved";
 
     return (
       <section className={SECTION} aria-labelledby="save-tabs-heading">
         <h2 id="save-tabs-heading" className="flex items-center gap-1.5 text-xs font-semibold">
           <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-          Open tabs saved
+          {heading}
         </h2>
         <p className="text-xs">
           {parts.length > 0 ? `${parts.join(", ")}.` : "All open tabs were already in your library."}
@@ -477,24 +518,25 @@ function SaveOpenTabsCard({
               {!readiness.ready && (
                 <div className="flex items-center justify-between gap-2">
                   <p className={`text-xs ${MUTED}`}>
-                    {destination.kind === "existing" && feedsState === "loading"
+                    {effectiveDestination.kind === "existing" && feedsState === "loading"
                       ? "Checking whether this collection is on a live Page…"
-                      : destination.kind === "existing" && feedsState === "failed"
+                      : effectiveDestination.kind === "existing" && feedsState === "failed"
                         ? "Couldn't check whether this collection is on a live Page."
-                        : destination.kind === "existing" && collectionsState === "failed"
+                        : effectiveDestination.kind === "existing" && collectionsState === "failed"
                           ? "Couldn't load your collections. Retry or save into a new collection."
                           : readiness.reason}
                   </p>
-                  {destination.kind === "existing" &&
-                    (feedsState === "failed" || collectionsState === "failed") && (
-                      <button
-                        type="button"
-                        onClick={onRetryReads}
-                        className={`shrink-0 ${OUTLINE}`}
-                      >
-                        Retry
-                      </button>
-                    )}
+                  {((effectiveDestination.kind === "existing" &&
+                    (feedsState === "failed" || collectionsState === "failed")) ||
+                    (collisionCheckPending && collectionsState === "failed")) && (
+                    <button
+                      type="button"
+                      onClick={onRetryReads}
+                      className={`shrink-0 ${OUTLINE}`}
+                    >
+                      Retry
+                    </button>
+                  )}
                 </div>
               )}
               {saveError && (
