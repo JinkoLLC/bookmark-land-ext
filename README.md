@@ -7,6 +7,7 @@ The official browser extensions for [bookmark.land](https://bookmark.land), a bo
 | Directory | Browsers | Status |
 | --- | --- | --- |
 | [`chromium/`](chromium/README.md) | Chrome, Edge, Brave and other Chromium browsers at version 114 or later | [On the Chrome Web Store](https://chromewebstore.google.com/detail/bookmarkland/bogdilfnhofbdehjcbnchmjbbmlcgooc) |
+| [`firefox/`](firefox/README.md) | Firefox 149 or later | Ready for Add-ons for Firefox (AMO) |
 
 Each extension is its own package. New browsers get their own directory at the root.
 
@@ -26,7 +27,7 @@ npm ci
 npm run build
 ```
 
-Then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select `chromium/.output/chrome-mv3/`. See [CONTRIBUTING.md](CONTRIBUTING.md) for what a build from source can do without a backend.
+Then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select `chromium/.output/chrome-mv3/`. For Firefox, run the same steps in `firefox/`, then open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…** and select `firefox/.output/firefox-mv3/manifest.json`. See [CONTRIBUTING.md](CONTRIBUTING.md) for what a build from source can do without a backend.
 
 ## Contributing
 
