@@ -9,6 +9,7 @@ import { FeedbackForm } from "@/components/feedback-form";
 import { QrView } from "@/components/qr-view";
 import { ShortLinkMeter } from "@/components/short-link-meter";
 import { ShortLinkView, useShortLink, type PageTab } from "@/components/short-link-view";
+import { ToolsView } from "@/components/tools-view";
 import {
   getAccountFromBackground,
   signOutFromBackground,
@@ -33,6 +34,7 @@ const RING =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const MUTED = "text-neutral-500 dark:text-neutral-400";
 const OUTLINE_BUTTON = `rounded-md border border-neutral-300 px-3 py-2 font-medium hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-800 ${RING}`;
+const FOOTER_BUTTON = `w-full cursor-pointer rounded-md border border-neutral-300 bg-neutral-50 px-3 py-1.5 text-center text-xs font-medium text-neutral-900 hover:bg-neutral-100 active:bg-neutral-200 dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800 dark:active:bg-neutral-700 ${RING}`;
 /** A control's label quoted in running text. */
 const LABEL = "font-medium text-neutral-700 dark:text-neutral-300";
 /** Set in browser.storage.local once the full privacy text has been shown. */
@@ -72,10 +74,11 @@ export function Popup() {
         </LibraryErrorBoundary>
       ) : state === "signed-out" ? (
         <SignedOutView />
+      ) : state === "stalled" ? (
+        <StalledView />
       ) : (
         <PlainView>
           {state === "loading" && <LoadingView />}
-          {state === "stalled" && <AuthStalled />}
         </PlainView>
       )}
     </div>
@@ -139,7 +142,7 @@ function usePageTab(): PageTab | null | undefined {
   return tab;
 }
 
-type ViewName = "feedback" | "qr" | "short";
+type ViewName = "feedback" | "qr" | "short" | "tools";
 
 /**
  * Views that replace the popup's content (a popup can't host a dialog bigger
@@ -174,13 +177,22 @@ function useViews() {
     target?.focus();
   }, [stack, top]);
 
-  // Escape leaves the QR code and Short link views, where the browser lets
-  // the popup see the key. Not the feedback form: it would drop a typed message.
+  // Escape leaves the QR code, Short link, and Tools views, where the browser
+  // lets the popup see the key. Not the feedback form: it would drop a typed
+  // message. Inside Tools, ignore Escape while typing in an input or select.
   useEffect(() => {
-    if (top !== "qr" && top !== "short") return;
+    if (top !== "qr" && top !== "short" && top !== "tools") return;
     const onKey = (event: KeyboardEvent) => {
       // An Escape that cancels an input method's text isn't ours.
       if (event.key !== "Escape" || isComposing(event)) return;
+      if (
+        top === "tools" &&
+        (event.target instanceof HTMLInputElement ||
+          event.target instanceof HTMLSelectElement ||
+          event.target instanceof HTMLTextAreaElement)
+      ) {
+        return;
+      }
       event.preventDefault();
       back();
     };
@@ -199,8 +211,8 @@ function openBookmarkLand() {
 }
 
 /**
- * A library read failed. The plain QR code needs no library (it is made in
- * the browser), so it stays on offer under Retry, with its own Back.
+ * A library read failed. Local tools (plain QR code, clean URL, browser export
+ * and audit) need no library, so they stay on offer under Retry.
  */
 function LibraryErrorView({ onRetry }: { onRetry: () => void }) {
   const tab = usePageTab();
@@ -208,14 +220,50 @@ function LibraryErrorView({ onRetry }: { onRetry: () => void }) {
   return (
     <>
       {views.top === "qr" && tab && <QrView url={tab.url} onBack={views.back} canShorten={false} />}
+      {views.top === "tools" && <ToolsView tab={tab} signedIn={false} onBack={views.back} />}
       <div className={views.top ? "hidden" : "contents"}>
         <PlainView>
           <LibraryErrorFallback onRetry={onRetry} />
-          {tab && (
-            <button id="qr-code-button" type="button" onClick={() => views.open("qr")} className={OUTLINE_BUTTON}>
-              QR code
+          <div className="flex gap-2">
+            {tab && (
+              <button id="qr-code-button" type="button" onClick={() => views.open("qr")} className={`flex-1 ${OUTLINE_BUTTON}`}>
+                QR code
+              </button>
+            )}
+            <button type="button" onClick={() => views.open("tools")} className={`flex-1 ${OUTLINE_BUTTON}`}>
+              Tools
             </button>
-          )}
+          </div>
+        </PlainView>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Auth stalled (offline or Clerk unreachable). Local tools still work without
+ * an account, so they stay reachable underneath the stalled notice.
+ */
+function StalledView() {
+  const tab = usePageTab();
+  const views = useViews();
+  return (
+    <>
+      {views.top === "qr" && tab && <QrView url={tab.url} onBack={views.back} canShorten={false} />}
+      {views.top === "tools" && <ToolsView tab={tab} signedIn={false} onBack={views.back} />}
+      <div className={views.top ? "hidden" : "contents"}>
+        <PlainView>
+          <AuthStalled />
+          <div className="flex gap-2">
+            {tab && (
+              <button id="qr-code-button" type="button" onClick={() => views.open("qr")} className={`flex-1 ${OUTLINE_BUTTON}`}>
+                QR code
+              </button>
+            )}
+            <button type="button" onClick={() => views.open("tools")} className={`flex-1 ${OUTLINE_BUTTON}`}>
+              Tools
+            </button>
+          </div>
         </PlainView>
       </div>
     </>
@@ -250,6 +298,7 @@ function SignedOutView() {
   return (
     <>
       {views.top === "qr" && tab && <QrView url={tab.url} onBack={views.back} canShorten={false} />}
+      {views.top === "tools" && <ToolsView tab={tab} signedIn={false} onBack={views.back} />}
       <div className={views.top ? "hidden" : "contents"}>
         <PlainView>
           {tab && <PageLines tab={tab} />}
@@ -275,23 +324,33 @@ function SignedOutView() {
             {/* The menu labels registered in entrypoints/background.ts. */}
             <li>Right-click a page and choose <span className={LABEL}>Save to bookmark.land</span>, or a link and choose <span className={LABEL}>Save link to bookmark.land</span>.</li>
           </ul>
-          {/* A QR code is made in the browser, so it needs no account. */}
-          {tab && (
-            <>
+          {/* Local tools run in the browser, so they need no account. */}
+          <div className="flex gap-2">
+            {tab && (
               <button
                 id="qr-code-button"
                 type="button"
-                aria-describedby="qr-code-note"
+                aria-describedby="local-tools-note"
                 onClick={() => views.open("qr")}
-                className={OUTLINE_BUTTON}
+                className={`flex-1 ${OUTLINE_BUTTON}`}
               >
                 QR code
               </button>
-              <p id="qr-code-note" className={`-mt-2 text-xs ${MUTED}`}>
-                For this page. No account needed.
-              </p>
-            </>
-          )}
+            )}
+            <button
+              type="button"
+              aria-describedby="local-tools-note"
+              onClick={() => views.open("tools")}
+              className={`flex-1 ${OUTLINE_BUTTON}`}
+            >
+              Tools
+            </button>
+          </div>
+          <p id="local-tools-note" className={`-mt-2 text-xs ${MUTED}`}>
+            {tab
+              ? "QR code, clean links, export and audit. No account needed."
+              : "Browser bookmark export and audit. No account needed."}
+          </p>
         </PlainView>
       </div>
     </>
@@ -354,6 +413,7 @@ function SignedInView() {
               onQr={views.stack.includes("qr") ? undefined : () => views.open("qr")}
             />
           )}
+          {view === "tools" && <ToolsView tab={tab} signedIn onBack={views.back} />}
         </div>
       ))}
       <div className={views.top ? "hidden" : "contents"}>
@@ -391,9 +451,9 @@ function SignedInView() {
             <PrivacyNote shortLinks={Boolean(tab) && shortLink.open} saved={Boolean(bookmarkId)} overflows={middle.overflows} />
           </div>
         </main>
-        <footer className="flex shrink-0 flex-col border-t border-neutral-200 px-3 pb-2 pt-[7px] text-xs text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">
+        <footer className="flex shrink-0 flex-col gap-2 border-t border-neutral-200 px-3 py-2.5 text-xs text-neutral-700 dark:border-neutral-800 dark:text-neutral-300">
           <PlanSummary retryClassName={`shrink-0 font-medium ${link}`} />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-1.5">
             <button
               type="button"
               onClick={() =>
@@ -401,15 +461,21 @@ function SignedInView() {
                   url: browser.runtime.getURL("/import.html"),
                 })
               }
-              className={link}
+              className={FOOTER_BUTTON}
             >
               Import browser bookmarks
             </button>
-            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => views.open("tools")}
+              className={FOOTER_BUTTON}
+            >
+              Tools
+            </button>
             <button
               type="button"
               onClick={() => views.open("feedback")}
-              className={link}
+              className={FOOTER_BUTTON}
             >
               Send feedback
             </button>

@@ -245,6 +245,31 @@ No permission was added. Copying uses the page's own Clipboard API from the
 click, downloads are ordinary `<a download>` links, and the record uses the
 `storage` permission the extension already had.
 
+## Tools
+
+The popup includes a **Tools** view (available signed in, signed out, offline,
+or if a library read fails) and a full-tab `/tools.html` page:
+
+- **This page (clean address and Markdown)** strips known tracking parameters
+  (`shared/tracking-params.json`) without rewriting retained query values and
+  formats CommonMark links. Runs locally with no account needed.
+- **Save open tabs** (signed in) collects unique saveable tabs from the current
+  window and sends their addresses and titles to bookmark.land via
+  `api.importTree.importTree` when you click **Save**. When an existing
+  collection is selected, it checks `api.userPages.collectionFeeds` first and
+  warns before publishing to a live Page.
+- **Export bookmarks** downloads a local copy of either your bookmark.land
+  library (when signed in; bookmarks, collections, tags, and descriptions,
+  excluding share tokens, account IDs, and bookmark notes) or your browser's
+  native bookmarks (read-only, works signed out) as JSON, Netscape HTML, CSV
+  (with formula neutralization), or Markdown.
+- **Browser bookmark audit** is a read-only local analysis of your browser's
+  native bookmarks (duplicates, empty folders, top Sites, tracking URLs, deep
+  folders that flatten on default Browser import, and unsaveable items).
+
+No new permissions were added; all downloads use local `Blob` links and native
+browser bookmarks remain strictly read-only ([ADR-0001](../docs/adr/0001-capture-first-no-native-sync.md)).
+
 ## Site security label
 
 The popup and the Library panel show the web app's Site security level
@@ -272,10 +297,12 @@ so no unused Web3 code ships in the package.
 The Chrome Web Store listing links to `https://bookmark.land/extension/privacy`,
 which lists every permission, what
 the extension sends to bookmark.land, and the store's Limited Use statement.
-The popup footer repeats the one browsing-activity use (the saved-page badge
+The popup footer repeats the one automatic browsing-activity use (the saved-page badge
 looks the active tab's URL up in the user's library), and says that creating
-a short link stores the page's address with it. Any permission change
-must update that page and the popup note too, so call it out in the pull request.
+a short link stores the page's address with it. **Save open tabs** discloses
+before saving that it sends the eligible open tabs' addresses and titles to
+bookmark.land on click. Any permission or data-sending change must update that
+page and the popup note too, so call it out in the pull request.
 
 ## Auth model
 

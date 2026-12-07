@@ -1,0 +1,45 @@
+import { ClerkProvider } from "@clerk/chrome-extension";
+import { ConvexReactClient } from "convex/react";
+import { useDevBrowserReady } from "@/hooks/use-dev-browser-ready";
+import { ToolsPage } from "@/components/tools-page";
+import { LibraryErrorBoundary } from "@/components/library-error-boundary";
+import { ConvexProviderWithExtensionAuth } from "@/components/convex-extension-provider";
+
+type RequiredExtensionEnv =
+  | "WXT_CONVEX_URL"
+  | "WXT_CLERK_PUBLISHABLE_KEY"
+  | "WXT_CLERK_SYNC_HOST";
+
+const requiredEnv = (key: RequiredExtensionEnv): string => {
+  const value = (import.meta.env as Record<string, string | undefined>)[key];
+  if (!value?.trim()) {
+    throw new Error(
+      `[extension] Missing required environment variable: ${key}. See chromium/.env.example.`,
+    );
+  }
+  return value;
+};
+
+const CONVEX_URL = requiredEnv("WXT_CONVEX_URL");
+const CLERK_PUBLISHABLE_KEY = requiredEnv("WXT_CLERK_PUBLISHABLE_KEY");
+const CLERK_SYNC_HOST = requiredEnv("WXT_CLERK_SYNC_HOST");
+
+const convex = new ConvexReactClient(CONVEX_URL, {
+  skipConvexDeploymentUrlCheck: true,
+});
+
+export default function App() {
+  if (!useDevBrowserReady()) return null;
+  return (
+    <ClerkProvider
+      publishableKey={CLERK_PUBLISHABLE_KEY}
+      syncHost={CLERK_SYNC_HOST}
+    >
+      <ConvexProviderWithExtensionAuth client={convex}>
+        <LibraryErrorBoundary fallbackClassName="p-6">
+          <ToolsPage />
+        </LibraryErrorBoundary>
+      </ConvexProviderWithExtensionAuth>
+    </ClerkProvider>
+  );
+}
