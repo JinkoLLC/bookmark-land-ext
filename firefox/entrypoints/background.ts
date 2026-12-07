@@ -413,8 +413,13 @@ export default defineBackground(() => {
     const tokenSnapshot = await getToken();
     if (!tokenSnapshot || !authState.isCurrent(tokenSnapshot)) return;
     try {
-      convex.setAuth(tokenSnapshot.token);
-      await convex.mutation(api.bookmarkMutations.create, {
+      // Dedicated client per save so concurrent badge lookups or account
+      // switches cannot overwrite this queued mutation's auth token.
+      const saveClient = new ConvexHttpClient(import.meta.env.WXT_CONVEX_URL, {
+        skipConvexDeploymentUrlCheck: true,
+      });
+      saveClient.setAuth(tokenSnapshot.token);
+      await saveClient.mutation(api.bookmarkMutations.create, {
         ...prepareSaveArgs({ url, title }),
         skipDuplicates: true,
       });

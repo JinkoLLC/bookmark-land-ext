@@ -171,6 +171,33 @@ describe("account token state", () => {
     expect(invalidations).toEqual([1]);
   });
 
+  it("re-checks the account when a cookie event arrives during a pending refresh", async () => {
+    const first = deferred<AccountToken | null>();
+    const invalidations: number[] = [];
+    const state = createAccountTokenState();
+    state.setInvalidationHandler(() => invalidations.push(state.generation));
+
+    // Seed account-a
+    await expect(state.getToken(async () => token("account-a"))).resolves.toMatchObject({
+      accountId: "account-a",
+    });
+
+    // First refresh starts with account-a cookies; second cookie event switches to account-b while in flight
+    const refresh = state.refreshAccount(() => first.promise);
+    const secondRefresh = state.refreshAccount(async () => token("account-b"));
+    expect(secondRefresh).toBe(refresh);
+
+    first.resolve(token("account-a"));
+    await expect(refresh).resolves.toBeNull();
+    expect(invalidations).toEqual([1]);
+
+    // Subsequent getToken must not serve a stale cached account-a token
+    await expect(state.getToken(async () => token("account-b"))).resolves.toMatchObject({
+      accountId: "account-b",
+      generation: 1,
+    });
+  });
+
   it("fences queued saves after account invalidation", async () => {
     const state = createAccountTokenState();
     const snapshot = await state.getToken(async () => token("account-a"));

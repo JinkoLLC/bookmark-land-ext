@@ -51,6 +51,7 @@ export function AddPageButton() {
             active && isSaveableUrl(active.url)
               ? { url: active.url, title: active.title }
               : null;
+          const previousUrl = lastUrl.current;
           setTab((previous) => {
             // Same page: keep the object so the saved-state query doesn't churn.
             if (previous && next && previous.url === next.url && previous.title === next.title) {
@@ -59,7 +60,7 @@ export function AddPageButton() {
             return next;
           });
           // A different page: forget the last save's outcome.
-          setSaveState((state) => (state && next?.url === lastUrl.current ? state : null));
+          setSaveState((state) => (state && next?.url === previousUrl ? state : null));
           lastUrl.current = next?.url;
         })
         .catch(() => {

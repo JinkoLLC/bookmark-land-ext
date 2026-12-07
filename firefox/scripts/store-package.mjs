@@ -128,8 +128,12 @@ export function clerkFrontendApiHostFromPublishableKey(key) {
 export function validateStoreEnvironment(source) {
   const env = {};
   for (const key of ENV_KEYS) {
-    const value = source[key]?.trim();
+    const raw = source[key];
+    const value = raw?.trim();
     if (!value) fail(`Missing required environment variable: ${key}`);
+    if (raw !== value) {
+      fail(`${key} must not have leading or trailing whitespace`);
+    }
     env[key] = value;
   }
 

@@ -70,6 +70,8 @@ describe("validateStoreEnvironment", () => {
     ["a dev Clerk key", { WXT_CLERK_PUBLISHABLE_KEY: "pk_test_placeholder" }],
     ["a placeholder live key", { WXT_CLERK_PUBLISHABLE_KEY: "pk_live_xxxxxxxx" }],
     ["a truncated live key", { WXT_CLERK_PUBLISHABLE_KEY: clerkKey("clerk.bookmark.land").slice(0, -1) }],
+    ["a key with leading whitespace", { WXT_CLERK_PUBLISHABLE_KEY: ` ${clerkKey("clerk.bookmark.land")}` }],
+    ["a key with trailing whitespace", { WXT_CLERK_PUBLISHABLE_KEY: `${clerkKey("clerk.bookmark.land")} ` }],
     ["localhost", { WXT_CLERK_FRONTEND_API: "http://localhost:3000" }],
     ["the dev Convex deployment", { WXT_CONVEX_URL: "https://some-dev-deployment-123.convex.cloud" }],
     ["a web URL path", { WXT_WEB_APP_URL: "https://bookmark.land/dashboard" }],

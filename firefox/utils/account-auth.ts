@@ -115,14 +115,18 @@ export function createAccountTokenState(
   } | null = null;
   let inFlight: Promise<AccountTokenSnapshot | null> | null = null;
   let accountRefresh: Promise<AccountTokenSnapshot | null> | null = null;
+  let refreshNonce = 0;
+  let pendingRefreshFetch: FetchToken | null = null;
 
   const invalidate = () => {
     generation += 1;
+    refreshNonce += 1;
     accountId = null;
     store?.save(null);
     cache = null;
     inFlight = null;
     accountRefresh = null;
+    pendingRefreshFetch = null;
     invalidationHandler();
   };
 
@@ -132,8 +136,9 @@ export function createAccountTokenState(
   const getToken = async (
     fetchToken: FetchToken,
     forceRefresh = false,
+    bypassRefresh = false,
   ): Promise<AccountTokenSnapshot | null> => {
-    if (accountRefresh) return accountRefresh;
+    if (!bypassRefresh && accountRefresh) return accountRefresh;
     if (
       !forceRefresh &&
       cache &&
@@ -145,6 +150,7 @@ export function createAccountTokenState(
     if (!forceRefresh && inFlight) return inFlight;
 
     const startedAt = generation;
+    const startedRefreshNonce = refreshNonce;
     const request = (restoring ? restoring.then(fetchToken) : fetchToken()).then((value) => {
       if (!value || startedAt !== generation) return null;
       if (value === SIGNED_OUT) {
@@ -163,6 +169,9 @@ export function createAccountTokenState(
         invalidate();
         return null;
       }
+      // A newer cookie event arrived while this fetch was in flight: do not
+      // populate the cache with its pre-event result.
+      if (startedRefreshNonce !== refreshNonce) return null;
       if (accountId !== value.accountId) store?.save(value.accountId);
       accountId = value.accountId;
       cache = { value, expiresAt: now() + 50_000, generation };
@@ -177,14 +186,28 @@ export function createAccountTokenState(
   };
 
   const refreshAccount = (fetchToken: FetchToken) => {
-    if (accountRefresh) return accountRefresh;
+    refreshNonce += 1;
     // Do not serve a cached identity while a cookie-driven account check is
     // pending. Existing snapshots remain valid unless the fetched account
     // proves that an account boundary was crossed.
     cache = null;
-    const request = getToken(fetchToken, true);
+    if (accountRefresh) {
+      pendingRefreshFetch = fetchToken;
+      return accountRefresh;
+    }
+    const run = async (): Promise<AccountTokenSnapshot | null> => {
+      let currentFetch: FetchToken | null = fetchToken;
+      let latest: AccountTokenSnapshot | null = null;
+      while (currentFetch) {
+        const next = currentFetch;
+        pendingRefreshFetch = null;
+        latest = await getToken(next, true, true);
+        currentFetch = pendingRefreshFetch;
+      }
+      return latest;
+    };
     let settled: Promise<AccountTokenSnapshot | null> | null = null;
-    settled = request.finally(() => {
+    settled = run().finally(() => {
       if (accountRefresh === settled) accountRefresh = null;
     });
     accountRefresh = settled;

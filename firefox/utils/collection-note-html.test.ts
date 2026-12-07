@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCollectionNoteHtml, safeNoteHref } from "./collection-note-html";
+import {
+  collectionNoteToEditorHtml,
+  normalizeCollectionNoteHtml,
+  safeNoteHref,
+} from "./collection-note-html";
+
+describe("collectionNoteToEditorHtml", () => {
+  it("escapes legacy plain-text notes into paragraphs", () => {
+    expect(collectionNoteToEditorHtml("Use &copy; literally\nLine 2")).toBe(
+      "<p>Use &amp;copy; literally</p><p>Line 2</p>",
+    );
+  });
+
+  it("leaves existing rich-text HTML unchanged", () => {
+    expect(collectionNoteToEditorHtml("<p>Use &amp;copy; literally</p>")).toBe(
+      "<p>Use &amp;copy; literally</p>",
+    );
+  });
+});
 
 describe("normalizeCollectionNoteHtml", () => {
   it("treats empty serialized editor content as empty text", () => {

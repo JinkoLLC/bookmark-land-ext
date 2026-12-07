@@ -17,7 +17,10 @@ import {
   List,
   ListOrdered,
 } from "lucide-react";
-import { normalizeCollectionNoteHtml } from "@/utils/collection-note-html";
+import {
+  collectionNoteToEditorHtml,
+  normalizeCollectionNoteHtml,
+} from "@/utils/collection-note-html";
 
 // Must match the limit the backend enforces.
 const COLLECTION_NOTES_LIMIT = 20_000;
@@ -77,7 +80,7 @@ export function CollectionNoteEditor({
         placeholder: "Add notes, checklists, or bookmark links…",
       }),
     ],
-    content: initialHtml,
+    content: collectionNoteToEditorHtml(initialHtml),
     editable: true,
     // The editor covers the panel: typing starts in it.
     autofocus: "end",
