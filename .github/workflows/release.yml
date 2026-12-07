@@ -1,11 +1,14 @@
 name: Release
 
-# Builds the store package when a maintainer pushes a tag (chromium-v1.0.0) and attaches it to a
-# GitHub release. Uploading to the Chrome Web Store stays a manual step. The values come from
-# repository variables, not secrets: they are public identifiers that ship inside the extension.
+# Builds the store package when a maintainer pushes a tag (chromium-v1.0.0 or firefox-v1.0.0) and
+# attaches it to a GitHub release. Uploading to the Chrome Web Store / AMO stays a manual step. The
+# values come from repository variables, not secrets: they are public identifiers that ship inside
+# the extension.
 on:
   push:
-    tags: ["chromium-v*.*.*"]
+    tags:
+      - "chromium-v*.*.*"
+      - "firefox-v*.*.*"
 
 permissions:
   contents: write # create the GitHub release
@@ -14,31 +17,48 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: chromium
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Determine target package
+        id: target
+        run: |
+          if [[ "$GITHUB_REF_NAME" == chromium-v* ]]; then
+            echo "package=chromium" >> "$GITHUB_OUTPUT"
+            echo "assets=.output/*-chrome.zip" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF_NAME" == firefox-v* ]]; then
+            echo "package=firefox" >> "$GITHUB_OUTPUT"
+            echo "assets=.output/*-firefox.zip .output/*-sources.zip" >> "$GITHUB_OUTPUT"
+          else
+            echo "Unsupported release tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
-          cache-dependency-path: chromium/package-lock.json
+          cache-dependency-path: ${{ steps.target.outputs.package }}/package-lock.json
       - name: Check the tag matches package.json
-        run: test "chromium-v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run compile
-      - run: npm test
-      - run: npm run package:store
+        working-directory: ${{ steps.target.outputs.package }}
+        run: test "${{ steps.target.outputs.package }}-v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - working-directory: ${{ steps.target.outputs.package }}
+        run: npm ci
+      - working-directory: ${{ steps.target.outputs.package }}
+        run: npm run lint
+      - working-directory: ${{ steps.target.outputs.package }}
+        run: npm run compile
+      - working-directory: ${{ steps.target.outputs.package }}
+        run: npm test
+      - working-directory: ${{ steps.target.outputs.package }}
+        run: npm run package:store
         env:
           WXT_CLERK_PUBLISHABLE_KEY: ${{ vars.WXT_CLERK_PUBLISHABLE_KEY }}
           WXT_CONVEX_URL: ${{ vars.WXT_CONVEX_URL }}
           WXT_CLERK_FRONTEND_API: ${{ vars.WXT_CLERK_FRONTEND_API }}
           WXT_CLERK_SYNC_HOST: ${{ vars.WXT_CLERK_SYNC_HOST }}
           WXT_WEB_APP_URL: ${{ vars.WXT_WEB_APP_URL }}
-      - run: gh release create "$GITHUB_REF_NAME" .output/*-chrome.zip --generate-notes --verify-tag
+      - working-directory: ${{ steps.target.outputs.package }}
+        run: gh release create "$GITHUB_REF_NAME" ${{ steps.target.outputs.assets }} --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
